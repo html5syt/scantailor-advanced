@@ -82,14 +82,35 @@ target_include_directories(
 install(TARGETS ${target_name} RUNTIME DESTINATION "${CMAKE_INSTALL_BINDIR}")
 
 if (Qt6_FOUND AND WIN32)
-  #manage plugins with windeployqt.
-  add_custom_command(
-    TARGET ${target_name}
-    POST_BUILD
-    COMMAND ${QT_BINDIR}/windeployqt  $<TARGET_FILE:${target_name}>
-    COMMENT "deploy qt files alongside binary (e.g. plugins)"
-  )
-  install(CODE "execute_process(COMMAND \"${QT_BINDIR}/windeployqt\" \"\$\{CMAKE_INSTALL_PREFIX\}\")")
+  # Manage plugins with windeployqt.
+  find_program(
+      WINDEPLOYQT_EXECUTABLE
+      NAMES windeployqt windeployqt6
+      HINTS "${QT_BINDIR}")
+  if (WINDEPLOYQT_EXECUTABLE)
+    add_custom_command(
+      TARGET ${target_name}
+      POST_BUILD
+      COMMAND "${WINDEPLOYQT_EXECUTABLE}" --no-compiler-runtime "$<TARGET_FILE:${target_name}>"
+      COMMENT "Deploy Qt runtime files alongside binary"
+    )
+    if (CMAKE_INSTALL_BINDIR STREQUAL ".")
+      set(_installed_exe_rel "${target_name}.exe")
+    else()
+      set(_installed_exe_rel "${CMAKE_INSTALL_BINDIR}/${target_name}.exe")
+    endif()
+    install(CODE "
+      execute_process(
+        COMMAND \"${WINDEPLOYQT_EXECUTABLE}\" --no-compiler-runtime \"\${CMAKE_INSTALL_PREFIX}/${_installed_exe_rel}\"
+        RESULT_VARIABLE _windeployqt_result
+      )
+      if (NOT _windeployqt_result EQUAL 0)
+        message(FATAL_ERROR \"windeployqt failed with exit code \${_windeployqt_result}\")
+      endif()
+    ")
+  else()
+    message(WARNING "windeployqt not found in ${QT_BINDIR}; Qt plugins will not be deployed automatically.")
+  endif()
 endif()
 
 translation_sources(${target_name} ${gui_only_sources} ${gui_only_ui_files})

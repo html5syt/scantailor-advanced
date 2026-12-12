@@ -162,9 +162,14 @@ find_package(TIFF REQUIRED)
 
 if (WIN32)
   add_dynamic_library_locations(TIFF::TIFF)
-  set_target_properties(
-      TIFF::TIFF PROPERTIES
-      INTERFACE_COMPILE_DEFINITIONS USE_LIBTIFF_DLL)
+  get_target_property(_tiff_type TIFF::TIFF TYPE)
+  get_target_property(_tiff_dynlib_release TIFF::TIFF IMPORTED_DYNLIB_RELEASE)
+  get_target_property(_tiff_dynlib_debug TIFF::TIFF IMPORTED_DYNLIB_DEBUG)
+  if (_tiff_type STREQUAL "SHARED_LIBRARY" OR _tiff_dynlib_release OR _tiff_dynlib_debug)
+    set_target_properties(
+        TIFF::TIFF PROPERTIES
+        INTERFACE_COMPILE_DEFINITIONS USE_LIBTIFF_DLL)
+  endif()
 endif()
 
 #================================= Boost ================================#
@@ -187,12 +192,14 @@ if (WIN32)
     set(Boost_COMPILER "-mgw${_boost_compiler_version_major}" CACHE STRING "")
   endif()
 
-  real_path_find_glob(boost_include_dir_hints "${BOOST_ROOT}/include/boost-[_0-9]*/boost")
-  list(APPEND boost_include_dir_hints "${BOOST_ROOT}/include/boost" "${BOOST_ROOT}/boost")
-  find_path(
-      BOOST_INCLUDEDIR config.hpp
-      HINTS ${boost_include_dir_hints}
-      DOC "Boost include directory.")
+  if (BOOST_ROOT)
+    real_path_find_glob(boost_include_dir_hints "${BOOST_ROOT}/include/boost-[_0-9]*/boost")
+    list(APPEND boost_include_dir_hints "${BOOST_ROOT}/include/boost" "${BOOST_ROOT}/boost")
+    find_path(
+        BOOST_INCLUDEDIR config.hpp
+        HINTS ${boost_include_dir_hints}
+        DOC "Boost include directory.")
+  endif()
 
   set(Boost_USE_STATIC_LIBS ON)
 endif()
@@ -224,12 +231,26 @@ find_package(
     COMPONENTS Core Gui Widgets Xml Network LinguistTools OpenGL Svg OpenGLWidgets Test
     CONFIG)
 if (Qt6_FOUND)
+  if (TARGET Qt6::qmake)
+    get_target_property(_qt_qmake_executable Qt6::qmake IMPORTED_LOCATION)
+    get_filename_component(QT_BINDIR "${_qt_qmake_executable}" DIRECTORY)
+  elseif (QT6_INSTALL_PREFIX)
     set(QT_BINDIR "${QT6_INSTALL_PREFIX}/bin")
+  else()
+    get_filename_component(QT_BINDIR "${Qt6_DIR}/../../../bin" REALPATH)
+  endif()
 else()
   find_package(Qt5 ${qt_min_version}
     COMPONENTS Core Gui Widgets Xml Network LinguistTools OpenGL Svg Test
     CONFIG REQUIRED)
+  if (TARGET Qt5::qmake)
+    get_target_property(_qt_qmake_executable Qt5::qmake IMPORTED_LOCATION)
+    get_filename_component(QT_BINDIR "${_qt_qmake_executable}" DIRECTORY)
+  elseif (QT5_INSTALL_PREFIX)
     set(QT_BINDIR "${QT5_INSTALL_PREFIX}/bin")
+  else()
+    get_filename_component(QT_BINDIR "${Qt5_DIR}/../../../bin" REALPATH)
+  endif()
 endif()
 
 if(Qt6_FOUND)
@@ -492,7 +513,7 @@ if (WIN32)
   set(CPACK_NSIS_PACKAGE_NAME "${CMAKE_PROJECT_NAME}")
   set(CPACK_NSIS_DISPLAY_NAME "${CMAKE_PROJECT_NAME} ${VERSION}")
   set(CPACK_NSIS_ENABLE_UNINSTALL_BEFORE_INSTALL ON)
-  set(CPACK_NSIS_EXECUTABLES_DIRECTORY "${CMAKE_BINARY_DIR}")
+  set(CPACK_NSIS_EXECUTABLES_DIRECTORY "${CMAKE_INSTALL_BINDIR}")
   set(CPACK_PACKAGE_INSTALL_DIRECTORY "${CMAKE_PROJECT_NAME}")
   set(CPACK_NSIS_CREATE_ICONS_EXTRA
       "CreateShortCut \\\"$DESKTOP\\\\${CMAKE_PROJECT_NAME}.lnk\\\" \\\"$INSTDIR\\\\${target_name}.exe\\\"")

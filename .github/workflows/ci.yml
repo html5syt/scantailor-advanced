@@ -6,6 +6,7 @@ on:
     branches: [master, main]
   pull_request:
     branches: [master, main]
+  workflow_dispatch:
 
 jobs:
   build-linux:
@@ -33,3 +34,18 @@ jobs:
         run: |
           cd build
           ctest -C Release --output-on-failure || true
+
+  build-windows:
+    name: Build (Windows)
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Build and test (Windows)
+        uses: ./.github/actions/build-windows
+        with:
+          build-type: Release
+          build-dir: build
+          build-tests: 'ON'
+          run-tests: 'true'
+          package: 'false'

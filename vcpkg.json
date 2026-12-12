@@ -1,0 +1,37 @@
+{
+  "$schema": "https://raw.githubusercontent.com/microsoft/vcpkg-tool/main/docs/vcpkg.schema.json",
+  "dependencies": [
+    "boost-array",
+    "boost-bind",
+    "boost-foreach",
+    "boost-function",
+    "boost-integer",
+    "boost-intrusive",
+    "boost-iterator",
+    "boost-lambda",
+    "boost-mpl",
+    "boost-multi-index",
+    "boost-smart-ptr",
+    "boost-type-traits",
+    "libjpeg-turbo",
+    "libpng",
+    {
+      "name": "tiff",
+      "default-features": false,
+      "features": [
+        "jpeg",
+        "lzma",
+        "zip"
+      ]
+    },
+    "zlib"
+  ],
+  "features": {
+    "tests": {
+      "description": "Dependencies required for building unit tests",
+      "dependencies": [
+        "boost-test"
+      ]
+    }
+  }
+}

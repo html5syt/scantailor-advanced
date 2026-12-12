@@ -5,6 +5,7 @@ on:
     branches: [master, main]
   pull_request:
     branches: [master, main]
+  workflow_dispatch:
 
 env:
   # Customize the CMake build type here (Release, Debug, RelWithDebInfo, etc.)
@@ -91,3 +92,32 @@ jobs:
       with:
         name: scantailor-linux-appimage
         path: build/scantailor-advanced.AppImage
+
+  build-windows-qt6:
+    name: Build (Windows Qt6)
+    runs-on: windows-latest
+    steps:
+    - uses: actions/checkout@v5
+
+    - name: Build and package (Windows)
+      uses: ./.github/actions/build-windows
+      with:
+        build-type: ${{ env.BUILD_TYPE }}
+        build-dir: build
+        build-tests: 'OFF'
+        run-tests: 'false'
+        package: 'true'
+
+    - name: Upload Windows portable ZIP
+      uses: actions/upload-artifact@v6
+      with:
+        name: scantailor-windows-x64-qt6-portable
+        path: build/scantailor-advanced-*-win64.zip
+        if-no-files-found: error
+
+    - name: Upload Windows installer
+      uses: actions/upload-artifact@v6
+      with:
+        name: scantailor-windows-x64-qt6-installer
+        path: build/scantailor-advanced-*-win64.exe
+        if-no-files-found: error
