@@ -58,7 +58,7 @@ jobs:
             qt5-qmake qtbase5-dev libqt5svg5-dev qttools5-dev \
             libboost-test-dev libboost-dev \
             libjpeg-dev libpng-dev libtiff-dev zlib1g-dev \
-            file
+            file libfuse2t64
 
       - name: Build and install to AppDir
         run: |
@@ -78,6 +78,7 @@ jobs:
         env:
           VERSION: ${{ github.ref_name }}
           DISABLE_COPYRIGHT_FILES_DEPLOYMENT: 1
+          APPIMAGE_EXTRACT_AND_RUN: 1
         run: |
           cd build-appimage
           export QMAKE=/usr/bin/qmake
