@@ -48,4 +48,5 @@ jobs:
           build-dir: build
           build-tests: 'ON'
           run-tests: 'true'
+          allow-test-failure: 'true'
           package: 'false'

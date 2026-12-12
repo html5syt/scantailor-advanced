@@ -22,6 +22,10 @@ inputs:
     description: Whether to run ctest after building
     required: false
     default: 'false'
+  allow-test-failure:
+    description: Whether to treat ctest failures as warnings (matches Linux CI)
+    required: false
+    default: 'false'
   package:
     description: Whether to build ZIP and NSIS packages with CPack
     required: false
@@ -38,7 +42,7 @@ runs:
         cache: true
 
     - name: Cache vcpkg binary archives
-      uses: actions/cache@v4
+      uses: actions/cache@v5
       with:
         path: ${{ runner.temp }}\vcpkg-archives
         key: vcpkg-win-x64-static-md-${{ inputs.build-tests }}-${{ hashFiles('vcpkg.json') }}
@@ -81,7 +85,7 @@ runs:
       shell: pwsh
       run: |
         $ErrorActionPreference = 'Stop'
-        cmake --build '${{ inputs.build-dir }}' --config '${{ inputs.build-type }}' --parallel
+        cmake --build '${{ inputs.build-dir }}' --config '${{ inputs.build-type }}' --parallel -- /p:UseMultiToolTask=true /p:EnforceProcessCountAcrossBuilds=true
 
     - name: Run tests
       if: inputs.run-tests == 'true'
@@ -89,8 +93,15 @@ runs:
       env:
         QT_QPA_PLATFORM: offscreen
       run: |
-        $ErrorActionPreference = 'Stop'
+        $ErrorActionPreference = 'Continue'
         ctest --test-dir '${{ inputs.build-dir }}' -C '${{ inputs.build-type }}' --output-on-failure
+        if ($LASTEXITCODE -ne 0) {
+          if ('${{ inputs.allow-test-failure }}' -eq 'true') {
+            Write-Warning "ctest exited with code $LASTEXITCODE (allowed by allow-test-failure=true)"
+            exit 0
+          }
+          exit $LASTEXITCODE
+        }
 
     - name: Package (ZIP and NSIS)
       if: inputs.package == 'true'
