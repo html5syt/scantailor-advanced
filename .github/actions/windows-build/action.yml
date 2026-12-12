@@ -1,0 +1,117 @@
+name: Build Windows
+description: Set up Qt 6 and vcpkg dependencies, configure, build, and optionally test or package ScanTailor Advanced on Windows
+
+inputs:
+  build-type:
+    description: CMake build configuration (Release, Debug, RelWithDebInfo)
+    required: false
+    default: Release
+  build-dir:
+    description: CMake build directory
+    required: false
+    default: build
+  qt-version:
+    description: Qt 6 version to install
+    required: false
+    default: 6.8.3
+  build-tests:
+    description: Whether to build unit tests (ON or OFF)
+    required: false
+    default: 'ON'
+  run-tests:
+    description: Whether to run ctest after building
+    required: false
+    default: 'false'
+  package:
+    description: Whether to build ZIP and NSIS packages with CPack
+    required: false
+    default: 'false'
+
+runs:
+  using: composite
+  steps:
+    - name: Install Qt
+      uses: jurplel/install-qt-action@v4
+      with:
+        version: ${{ inputs.qt-version }}
+        arch: win64_msvc2022_64
+        cache: true
+
+    - name: Cache vcpkg binary archives
+      uses: actions/cache@v4
+      with:
+        path: ${{ runner.temp }}\vcpkg-archives
+        key: vcpkg-win-x64-static-md-${{ inputs.build-tests }}-${{ hashFiles('vcpkg.json') }}
+        restore-keys: |
+          vcpkg-win-x64-static-md-${{ inputs.build-tests }}-
+          vcpkg-win-x64-static-md-
+
+    - name: Configure CMake
+      shell: pwsh
+      env:
+        VCPKG_BINARY_SOURCES: 'clear;files,${{ runner.temp }}\vcpkg-archives,readwrite'
+      run: |
+        $ErrorActionPreference = 'Stop'
+        New-Item -ItemType Directory -Force -Path "${{ runner.temp }}\vcpkg-archives" | Out-Null
+
+        $vcpkgRoot = $env:VCPKG_INSTALLATION_ROOT
+        if (-not $vcpkgRoot -or -not (Test-Path "$vcpkgRoot\scripts\buildsystems\vcpkg.cmake")) {
+          throw "vcpkg toolchain not found at VCPKG_INSTALLATION_ROOT='$vcpkgRoot'"
+        }
+        if (-not $env:QT_ROOT_DIR -or -not (Test-Path $env:QT_ROOT_DIR)) {
+          throw "QT_ROOT_DIR is not set or does not exist: '$env:QT_ROOT_DIR'"
+        }
+
+        $cmakeArgs = @(
+          '-S', '.'
+          '-B', '${{ inputs.build-dir }}'
+          '-A', 'x64'
+          "-DCMAKE_TOOLCHAIN_FILE=$vcpkgRoot\scripts\buildsystems\vcpkg.cmake"
+          '-DVCPKG_TARGET_TRIPLET=x64-windows-static-md'
+          "-DCMAKE_PREFIX_PATH=$env:QT_ROOT_DIR"
+          '-DBUILD_TESTS=${{ inputs.build-tests }}'
+        )
+        if ('${{ inputs.build-tests }}' -eq 'ON') {
+          $cmakeArgs += '-DVCPKG_MANIFEST_FEATURES=tests'
+        }
+
+        cmake @cmakeArgs
+
+    - name: Build
+      shell: pwsh
+      run: |
+        $ErrorActionPreference = 'Stop'
+        cmake --build '${{ inputs.build-dir }}' --config '${{ inputs.build-type }}' --parallel
+
+    - name: Run tests
+      if: inputs.run-tests == 'true'
+      shell: pwsh
+      env:
+        QT_QPA_PLATFORM: offscreen
+      run: |
+        $ErrorActionPreference = 'Stop'
+        ctest --test-dir '${{ inputs.build-dir }}' -C '${{ inputs.build-type }}' --output-on-failure
+
+    - name: Package (ZIP and NSIS)
+      if: inputs.package == 'true'
+      shell: pwsh
+      run: |
+        $ErrorActionPreference = 'Stop'
+        $nsisDir = 'C:\Program Files (x86)\NSIS'
+        if (Test-Path $nsisDir) {
+          $env:PATH = "$nsisDir;$env:PATH"
+        }
+        if (-not (Get-Command makensis -ErrorAction SilentlyContinue)) {
+          choco install -y nsis --no-progress
+          if (Test-Path $nsisDir) {
+            $env:PATH = "$nsisDir;$env:PATH"
+          }
+        }
+
+        Push-Location '${{ inputs.build-dir }}'
+        try {
+          cpack -G ZIP -C '${{ inputs.build-type }}'
+          cpack -G NSIS -C '${{ inputs.build-type }}'
+        } finally {
+          Pop-Location
+        }

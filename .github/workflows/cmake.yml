@@ -100,7 +100,7 @@ jobs:
     - uses: actions/checkout@v5
 
     - name: Build and package (Windows)
-      uses: ./.github/actions/build-windows
+      uses: ./.github/actions/windows-build
       with:
         build-type: ${{ env.BUILD_TYPE }}
         build-dir: build

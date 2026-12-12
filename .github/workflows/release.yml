@@ -107,7 +107,7 @@ jobs:
           [System.IO.File]::WriteAllText((Resolve-Path version.h.in), $updated, [System.Text.UTF8Encoding]::new($false))
 
       - name: Build and package (Windows)
-        uses: ./.github/actions/build-windows
+        uses: ./.github/actions/windows-build
         with:
           build-type: Release
           build-dir: build
